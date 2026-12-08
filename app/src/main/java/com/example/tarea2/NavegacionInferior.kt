@@ -4,7 +4,7 @@ import android.content.Intent
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.bottomnavigation.BottomNavigationView
 
-// Navegación compartida entre las dos secciones implementadas del MVP.
+// Navegación compartida entre las secciones principales.
 object NavegacionInferior {
     fun configurar(activity: AppCompatActivity, seleccion: Int) {
         val barra = activity.findViewById<BottomNavigationView>(R.id.bottomNavigation)
@@ -16,6 +16,7 @@ object NavegacionInferior {
                 val destino = when (item.itemId) {
                     R.id.navInicio -> InicioActivity::class.java
                     R.id.navTareas -> TareasActivity::class.java
+                    R.id.navHogar -> HogarActivity::class.java
                     else -> null
                 }
                 if (destino == null) {
