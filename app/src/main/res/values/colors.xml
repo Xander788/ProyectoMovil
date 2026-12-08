@@ -9,4 +9,6 @@
     <color name="app_yellow">#F3CC67</color>
     <color name="app_line">#D6DFD5</color>
     <color name="app_danger">#9F332C</color>
+    <color name="app_danger_bg">#FBEAE7</color>
+    <color name="app_on_yellow">#193D31</color>
 </resources>

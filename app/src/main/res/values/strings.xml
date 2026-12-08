@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Tareas del hogar</string>
+    <string name="fila_tarea_fecha">Vence %1$s</string>
+    <string name="fila_tarea_prioridad">Prioridad %1$s</string>
 </resources>

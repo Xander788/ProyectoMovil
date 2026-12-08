@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Tarea2" parent="Base.Theme.Tarea2">
+        <item name="android:windowLightNavigationBar">@bool/app_barras_claras</item>
+    </style>
+</resources>
