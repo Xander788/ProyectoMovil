@@ -33,20 +33,26 @@ object FotosTarea {
         imagen.setImageDrawable(null)
         imagen.visibility = View.GONE
         if (ruta.isNullOrBlank()) return false
+        val foto = decodificar(ruta, 1200) ?: return false
+        imagen.setImageBitmap(foto)
+        imagen.visibility = View.VISIBLE
+        return true
+    }
 
-        try {
-            val opciones = BitmapFactory.Options()
-            opciones.inJustDecodeBounds = true
+    internal fun decodificar(ruta: String, limite: Int): Bitmap? {
+        return try {
+            val opciones = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(ruta, opciones)
+            if (opciones.outWidth <= 0 || opciones.outHeight <= 0) return null
 
             var escala = 1
-            while (opciones.outWidth / escala > 1200 || opciones.outHeight / escala > 1200) {
+            while (opciones.outWidth / escala > limite || opciones.outHeight / escala > limite) {
                 escala *= 2
             }
 
             opciones.inJustDecodeBounds = false
             opciones.inSampleSize = escala
-            var foto = BitmapFactory.decodeFile(ruta, opciones) ?: return false
+            val foto = BitmapFactory.decodeFile(ruta, opciones) ?: return null
             val orientacion = ExifInterface(ruta).getAttributeInt(
                 ExifInterface.TAG_ORIENTATION,
                 ExifInterface.ORIENTATION_NORMAL
@@ -57,16 +63,12 @@ object FotosTarea {
                 ExifInterface.ORIENTATION_ROTATE_270 -> 270f
                 else -> 0f
             }
-            if (grados != 0f) {
-                val matriz = Matrix()
-                matriz.postRotate(grados)
-                foto = Bitmap.createBitmap(foto, 0, 0, foto.width, foto.height, matriz, true)
+            if (grados == 0f) foto else {
+                val matriz = Matrix().apply { postRotate(grados) }
+                Bitmap.createBitmap(foto, 0, 0, foto.width, foto.height, matriz, true)
             }
-            imagen.setImageBitmap(foto)
-            imagen.visibility = View.VISIBLE
-            return true
         } catch (_: Exception) {
-            return false
+            null
         }
     }
 

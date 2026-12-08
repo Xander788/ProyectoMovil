@@ -92,6 +92,16 @@
                 android:background="@drawable/bg_field"
                 android:padding="14dp"
                 android:text="Categoría" />
+
+            <TextView
+                android:id="@+id/tvResponsableDetalle"
+                style="@style/App.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_field"
+                android:padding="14dp"
+                android:text="Responsable: Sin asignar" />
         </LinearLayout>
 
         <TextView
@@ -118,6 +128,41 @@
             android:contentDescription="Fotografía guardada de la tarea"
             android:scaleType="fitCenter"
             android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/App.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:drawableStart="@drawable/ic_ubicacion"
+                android:drawablePadding="8dp"
+                android:gravity="center_vertical"
+                android:text="Ubicación de la tarea" />
+
+            <TextView
+                android:id="@+id/tvUbicacionDetalle"
+                style="@style/App.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Sin ubicación adjunta." />
+
+            <Button
+                android:id="@+id/btnVerMapa"
+                style="@style/App.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Ver en el mapa"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btnEditar"

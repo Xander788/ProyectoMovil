@@ -28,7 +28,8 @@
                 android:background="@drawable/bg_badge"
                 android:contentDescription="Tareas del hogar"
                 android:padding="16dp"
-                android:src="@drawable/ic_home" />
+                android:src="@drawable/ic_home"
+                    app:tint="@color/app_on_yellow" />
 
             <TextView
                 style="@style/App.Title"

@@ -8,8 +8,9 @@ import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 class DetalleActivity : AppCompatActivity() {
     private lateinit var repositorio: TareaRepositorio
@@ -27,12 +28,14 @@ class DetalleActivity : AppCompatActivity() {
             startActivity(intent)
         }
         findViewById<Button>(R.id.btnEliminar).setOnClickListener {
-            AlertDialog.Builder(this)
+            val modal = MaterialAlertDialogBuilder(this)
                 .setTitle("Eliminar tarea")
-                .setMessage("¿Desea eliminar esta tarea? Esta acción no se puede deshacer.")
+                .setMessage("¿Desea eliminar esta tarea de sus pendientes?")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Eliminar") { _, _ -> eliminarTarea() }
                 .show()
+            modal.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
+                .setTextColor(getColor(R.color.app_danger))
         }
         findViewById<Button>(R.id.btnRegresar).setOnClickListener { finish() }
     }
@@ -52,6 +55,22 @@ class DetalleActivity : AppCompatActivity() {
             findViewById<TextView>(R.id.tvFecha).text = "Fecha límite: " + tarea.fecha
             findViewById<TextView>(R.id.tvPrioridad).text = "Prioridad: " + tarea.prioridad
             findViewById<TextView>(R.id.tvCategoria).text = "Categoría: " + tarea.categoria
+            val responsable = tarea.responsableId?.let { id ->
+                repositorio.obtenerFamiliares().find { it.id == id }?.etiqueta()
+            }
+            findViewById<TextView>(R.id.tvResponsableDetalle).text =
+                "Responsable: " + (responsable ?: "Sin asignar")
+            val ubicacion = tarea.ubicacion
+            findViewById<TextView>(R.id.tvUbicacionDetalle).text =
+                if (tarea.enlaceMaps != null) "Lugar de Google Maps adjunto." else ubicacion?.texto() ?: "Sin ubicación adjunta."
+            findViewById<Button>(R.id.btnVerMapa).apply {
+                isVisible = ubicacion != null || tarea.enlaceMaps != null
+                setOnClickListener {
+                    if (!GoogleMapsTarea.abrir(this@DetalleActivity, ubicacion, tarea.enlaceMaps)) {
+                        Toast.makeText(this@DetalleActivity, "No se pudo abrir Google Maps.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
             val fotoVisible = FotosTarea.mostrar(
                 tarea.fotoRuta,
                 findViewById<ImageView>(R.id.imgFotoDetalle)
