@@ -8,9 +8,15 @@ import android.database.sqlite.SQLiteOpenHelper
 
 // Centraliza SQLite para que las pantallas no tengan que escribir SQL.
 class TareaRepositorio(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "tareas_hogar.db", null, 3) {
+    SQLiteOpenHelper(context.applicationContext, "tareas_hogar.db", null, 7) {
+
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.setForeignKeyConstraintsEnabled(true)
+    }
 
     override fun onCreate(db: SQLiteDatabase) {
+        crearTablasHogar(db)
         db.execSQL("""
             CREATE TABLE tareas (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -19,7 +25,11 @@ class TareaRepositorio(context: Context) :
                 fecha TEXT NOT NULL,
                 prioridad TEXT NOT NULL,
                 categoria TEXT NOT NULL,
-                foto_ruta TEXT
+                foto_ruta TEXT,
+                latitud REAL,
+                longitud REAL,
+                responsable_id INTEGER REFERENCES familiares(id) ON DELETE SET NULL,
+                enlace_maps TEXT
             )
         """.trimIndent())
         crearTablaCategorias(db)
@@ -33,6 +43,19 @@ class TareaRepositorio(context: Context) :
         }
         if (oldVersion < 3 && newVersion >= 3) {
             db.execSQL("ALTER TABLE tareas ADD COLUMN foto_ruta TEXT")
+        }
+        if (oldVersion < 4 && newVersion >= 4) {
+            crearTablasHogar(db)
+        }
+        if (oldVersion < 5 && newVersion >= 5) {
+            db.execSQL("ALTER TABLE tareas ADD COLUMN latitud REAL")
+            db.execSQL("ALTER TABLE tareas ADD COLUMN longitud REAL")
+        }
+        if (oldVersion < 6 && newVersion >= 6) {
+            db.execSQL("ALTER TABLE tareas ADD COLUMN responsable_id INTEGER REFERENCES familiares(id) ON DELETE SET NULL")
+        }
+        if (oldVersion < 7 && newVersion >= 7) {
+            db.execSQL("ALTER TABLE tareas ADD COLUMN enlace_maps TEXT")
         }
     }
 
@@ -49,6 +72,96 @@ class TareaRepositorio(context: Context) :
             db.insertOrThrow("categorias", null, valores)
         }
     }
+
+    private fun crearTablasHogar(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE grupos (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                nombre TEXT NOT NULL,
+                nombre_clave TEXT NOT NULL UNIQUE,
+                descripcion TEXT NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE familiares (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                nombre TEXT NOT NULL,
+                parentesco TEXT NOT NULL,
+                grupo_id INTEGER REFERENCES grupos(id) ON DELETE SET NULL
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX familiares_grupo ON familiares(grupo_id)")
+    }
+
+    fun obtenerGrupos(): List<Grupo> {
+        val grupos = mutableListOf<Grupo>()
+        readableDatabase.query(
+            "grupos", arrayOf("id", "nombre", "descripcion"), null, null, null, null, "nombre_clave"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                grupos.add(Grupo(cursor.getLong(0), cursor.getString(1), cursor.getString(2)))
+            }
+        }
+        return grupos
+    }
+
+    fun guardarGrupo(nombre: String, descripcion: String, id: Long = 0): Boolean {
+        val nombreLimpio = nombre.trim()
+        require(nombreLimpio.isNotEmpty())
+        val valores = ContentValues().apply {
+            put("nombre", nombreLimpio)
+            put("nombre_clave", nombreLimpio.lowercase())
+            put("descripcion", descripcion.trim())
+        }
+        val db = writableDatabase
+        if (id == 0L) {
+            db.insertOrThrow("grupos", null, valores)
+            return true
+        }
+        return db.update("grupos", valores, "id = ?", arrayOf(id.toString())) == 1
+    }
+
+    fun eliminarGrupo(id: Long): Boolean =
+        writableDatabase.delete("grupos", "id = ?", arrayOf(id.toString())) == 1
+
+    fun obtenerFamiliares(): List<Familiar> {
+        val familiares = mutableListOf<Familiar>()
+        readableDatabase.rawQuery("""
+            SELECT f.id, f.nombre, f.parentesco, f.grupo_id, g.nombre
+            FROM familiares f LEFT JOIN grupos g ON g.id = f.grupo_id
+            ORDER BY f.nombre COLLATE NOCASE, f.id
+        """.trimIndent(), null).use { cursor ->
+            while (cursor.moveToNext()) {
+                familiares.add(Familiar(
+                    id = cursor.getLong(0),
+                    nombre = cursor.getString(1),
+                    parentesco = cursor.getString(2),
+                    grupoId = if (cursor.isNull(3)) null else cursor.getLong(3),
+                    grupoNombre = cursor.getString(4)
+                ))
+            }
+        }
+        return familiares
+    }
+
+    fun guardarFamiliar(nombre: String, parentesco: String, grupoId: Long?, id: Long = 0): Boolean {
+        val nombreLimpio = nombre.trim()
+        require(nombreLimpio.isNotEmpty())
+        val valores = ContentValues().apply {
+            put("nombre", nombreLimpio)
+            put("parentesco", parentesco.trim())
+            if (grupoId == null) putNull("grupo_id") else put("grupo_id", grupoId)
+        }
+        val db = writableDatabase
+        if (id == 0L) {
+            db.insertOrThrow("familiares", null, valores)
+            return true
+        }
+        return db.update("familiares", valores, "id = ?", arrayOf(id.toString())) == 1
+    }
+
+    fun eliminarFamiliar(id: Long): Boolean =
+        writableDatabase.delete("familiares", "id = ?", arrayOf(id.toString())) == 1
 
     fun obtenerCategorias(): List<String> {
         val categorias = mutableListOf<String>()
@@ -77,6 +190,10 @@ class TareaRepositorio(context: Context) :
             put("prioridad", tarea.prioridad)
             put("categoria", tarea.categoria)
             put("foto_ruta", tarea.fotoRuta)
+            put("latitud", tarea.ubicacion?.latitud)
+            put("longitud", tarea.ubicacion?.longitud)
+            put("responsable_id", tarea.responsableId)
+            put("enlace_maps", tarea.enlaceMaps)
         }
     }
 
@@ -115,6 +232,14 @@ class TareaRepositorio(context: Context) :
     }
 
     private fun leerTarea(cursor: Cursor): Tarea {
+        val indiceLatitud = cursor.getColumnIndexOrThrow("latitud")
+        val indiceLongitud = cursor.getColumnIndexOrThrow("longitud")
+        val ubicacion = if (cursor.isNull(indiceLatitud) || cursor.isNull(indiceLongitud)) {
+            null
+        } else {
+            UbicacionTarea.desde(cursor.getDouble(indiceLatitud), cursor.getDouble(indiceLongitud))
+        }
+        val indiceResponsable = cursor.getColumnIndexOrThrow("responsable_id")
         return Tarea(
             nombre = cursor.getString(cursor.getColumnIndexOrThrow("nombre")),
             descripcion = cursor.getString(cursor.getColumnIndexOrThrow("descripcion")),
@@ -122,7 +247,10 @@ class TareaRepositorio(context: Context) :
             prioridad = cursor.getString(cursor.getColumnIndexOrThrow("prioridad")),
             categoria = cursor.getString(cursor.getColumnIndexOrThrow("categoria")),
             id = cursor.getLong(cursor.getColumnIndexOrThrow("id")),
-            fotoRuta = cursor.getString(cursor.getColumnIndexOrThrow("foto_ruta"))
+            fotoRuta = cursor.getString(cursor.getColumnIndexOrThrow("foto_ruta")),
+            ubicacion = ubicacion,
+            responsableId = if (cursor.isNull(indiceResponsable)) null else cursor.getLong(indiceResponsable),
+            enlaceMaps = cursor.getString(cursor.getColumnIndexOrThrow("enlace_maps"))
         )
     }
 }
