@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="app_background">#111C17</color>
+    <color name="app_surface">#192820</color>
+    <color name="app_ink">#E4F1E8</color>
+    <color name="app_muted">#AEC4B6</color>
+    <color name="app_green">#A1D4B4</color>
+    <color name="app_soft_green">#233C2E</color>
+    <color name="app_line">#425A4B</color>
+    <color name="app_danger">#FFB4AA</color>
+    <color name="app_danger_bg">#542923</color>
+</resources>

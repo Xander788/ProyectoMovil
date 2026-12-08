@@ -1,14 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Base.Theme.Tarea2" parent="Theme.Material3.Light.NoActionBar">
+    <style name="Base.Theme.Tarea2" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/app_green</item>
         <item name="colorOnPrimary">@color/app_surface</item>
         <item name="colorSecondary">@color/app_green</item>
+        <item name="colorSecondaryContainer">@color/app_soft_green</item>
+        <item name="colorOnSecondaryContainer">@color/app_ink</item>
+        <item name="colorSurface">@color/app_surface</item>
+        <item name="colorOnSurface">@color/app_ink</item>
+        <item name="colorOnSurfaceVariant">@color/app_muted</item>
+        <item name="colorError">@color/app_danger</item>
+        <item name="materialAlertDialogTheme">@style/App.MaterialAlertDialog</item>
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:windowBackground">@color/app_background</item>
         <item name="android:statusBarColor">@color/app_background</item>
         <item name="android:navigationBarColor">@color/app_background</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightStatusBar">@bool/app_barras_claras</item>
     </style>
     <style name="Theme.Tarea2" parent="Base.Theme.Tarea2"/>
+    <style name="App.MaterialAlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">@color/app_surface</item>
+    </style>
+    <bool name="app_barras_claras">true</bool>
 </resources>
