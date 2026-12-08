@@ -3,12 +3,12 @@ package com.example.tarea2
 import android.content.Intent
 import android.os.Bundle
 import android.text.InputFilter
-import android.text.InputType
 import android.widget.Button
-import android.widget.EditText
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 
 class InicioActivity : AppCompatActivity() {
 
@@ -52,47 +52,27 @@ class InicioActivity : AppCompatActivity() {
         val preferencias = getSharedPreferences("perfil", MODE_PRIVATE)
         val nombreActual = preferencias.getString("nombre", "").orEmpty()
 
-        val entrada = EditText(this).apply {
-            hint = "Tu nombre"
-            inputType = InputType.TYPE_CLASS_TEXT or
-                    InputType.TYPE_TEXT_FLAG_CAP_WORDS
-            filters = arrayOf(InputFilter.LengthFilter(40))
-            setSingleLine(true)
-            setText(nombreActual)
-            setSelection(text.length)
-        }
+        val vista = layoutInflater.inflate(R.layout.dialogo_campos, null)
+        val campo = vista.findViewById<TextInputLayout>(R.id.campoNombreModal)
+        val entrada = vista.findViewById<TextInputEditText>(R.id.etNombreModal)
+        campo.hint = "Tu nombre"
+        entrada.filters = arrayOf(InputFilter.LengthFilter(40))
+        entrada.setText(nombreActual)
+        entrada.setSelection(entrada.text?.length ?: 0)
+        entrada.doAfterTextChanged { campo.error = null }
 
-        val dialogo = AlertDialog.Builder(this)
-            .setTitle("¿Cómo te llamás?")
-            .setMessage("Usaremos tu nombre para personalizar el inicio.")
-            .setView(entrada)
-            .setCancelable(false)
-            .setPositiveButton("Guardar", null)
-            .apply {
-                if (nombreActual.isNotBlank()) {
-                    setNegativeButton("Cancelar", null)
-                }
+        Dialogos.mostrarFormulario(
+            this, "¿Cómo te llamás?", vista, cancelable = nombreActual.isNotBlank()
+        ) {
+            val nombre = entrada.text.toString().trim()
+            if (nombre.isEmpty()) {
+                campo.error = "Escribí tu nombre."
+                false
+            } else {
+                preferencias.edit().putString("nombre", nombre).apply()
+                mostrarBienvenida(nombre)
+                true
             }
-            .create()
-
-        dialogo.setOnShowListener {
-            dialogo.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener {
-                    val nombre = entrada.text.toString().trim()
-
-                    if (nombre.isEmpty()) {
-                        entrada.error = "Escribí tu nombre."
-                    } else {
-                        preferencias.edit()
-                            .putString("nombre", nombre)
-                            .apply()
-
-                        mostrarBienvenida(nombre)
-                        dialogo.dismiss()
-                    }
-                }
         }
-
-        dialogo.show()
     }
 }
