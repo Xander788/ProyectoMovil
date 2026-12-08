@@ -1,7 +1,6 @@
 package com.example.tarea2
 
 import android.Manifest
-import android.app.DatePickerDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -17,12 +16,17 @@ import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AlertDialog
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import java.io.File
-import java.util.Calendar
-import java.util.Locale
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.datepicker.CalendarConstraints
+import com.google.android.material.datepicker.DateValidatorPointForward
+import com.google.android.material.datepicker.MaterialDatePicker
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 
 class MainActivity : AppCompatActivity() {
 
@@ -38,6 +42,34 @@ class MainActivity : AppCompatActivity() {
     private var fotoOriginal: String? = null
     private var fotoPendiente: String? = null
     private var tareaGuardada = false
+    private var fechaOriginal: String? = null
+    private lateinit var tvErrorFecha: TextView
+    private lateinit var capturaUbicacion: CapturaUbicacion
+    private var ubicacion: UbicacionTarea? = null
+    private var buscandoUbicacion = false
+    private var responsableId: Long? = null
+
+    private var enlaceMaps: String? = null
+
+    private val solicitarPermisosUbicacion = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permisos ->
+        if (permisos.values.any { it }) {
+            capturarUbicacion()
+        } else {
+            val aviso = "Permití el acceso a la ubicación para adjuntarla a la tarea."
+            mostrarUbicacion(aviso)
+            if (!shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION) &&
+                !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+            ) {
+                mostrarAjustesUbicacion(
+                    "Permiso de ubicación",
+                    "Podés habilitar el permiso de ubicación en la configuración de la aplicación.",
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                )
+            }
+        }
+    }
 
     private val solicitarCamara = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -47,7 +79,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             Toast.makeText(this, "No se puede tomar la foto sin el permiso de cámara.", Toast.LENGTH_LONG).show()
             if (!shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
-                AlertDialog.Builder(this)
+                MaterialAlertDialogBuilder(this)
                     .setTitle("Permiso de cámara")
                     .setMessage("Podés permitir el acceso a la cámara desde la configuración de la aplicación.")
                     .setNegativeButton("Cancelar", null)
@@ -91,6 +123,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         repositorio = TareaRepositorio(this)
+        capturaUbicacion = CapturaUbicacion(this)
         idTarea = intent.getLongExtra("id_tarea", 0)
         inicializarVistas()
         configurarSelectores()
@@ -100,17 +133,72 @@ class MainActivity : AppCompatActivity() {
             if (savedInstanceState == null) cargarTarea()
         }
         if (savedInstanceState != null) {
+            if (savedInstanceState.containsKey("latitud") && savedInstanceState.containsKey("longitud")) {
+                ubicacion = UbicacionTarea.desde(
+                    savedInstanceState.getDouble("latitud"), savedInstanceState.getDouble("longitud")
+                )
+            }
+            enlaceMaps = savedInstanceState.getString(GoogleMapsTarea.EXTRA_ENLACE)
+            responsableId = savedInstanceState.getLong("responsable_id").takeIf { it != 0L }
+            fechaOriginal = savedInstanceState.getString("fecha_original")
             fotoRuta = savedInstanceState.getString("foto_ruta")
             fotoOriginal = savedInstanceState.getString("foto_original")
             fotoPendiente = savedInstanceState.getString("foto_pendiente")
         }
+        mostrarResponsable()
         mostrarFoto()
+        mostrarUbicacion()
+        if (savedInstanceState == null) recibirEnlaceMaps(intent)
+        // Este tag siempre corresponde al selector de una sola fecha.
+        @Suppress("UNCHECKED_CAST")
+        val calendarioRestaurado =
+            supportFragmentManager.findFragmentByTag(TAG_CALENDARIO) as? MaterialDatePicker<Long>
+        calendarioRestaurado?.let(::escucharFecha)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val enlace = GoogleMapsTarea.extraerEnlace(intent.getStringExtra(GoogleMapsTarea.EXTRA_ENLACE)) ?: return
+        setIntent(Intent(this.intent).putExtra(GoogleMapsTarea.EXTRA_ENLACE, enlace))
+        adjuntarEnlaceMaps(enlace)
+    }
+
+    private fun recibirEnlaceMaps(intent: Intent) {
+        GoogleMapsTarea.extraerEnlace(intent.getStringExtra(GoogleMapsTarea.EXTRA_ENLACE))
+            ?.let(::adjuntarEnlaceMaps)
+    }
+
+    private fun adjuntarEnlaceMaps(enlace: String) {
+        if (buscandoUbicacion) detenerCapturaUbicacion()
+        ubicacion = null
+        enlaceMaps = enlace
+        mostrarUbicacion("Guardá la tarea para adjuntar el lugar de Google Maps.")
+    }
+
+    private fun pegarEnlaceMaps() {
+        val vista = layoutInflater.inflate(R.layout.dialogo_campos, null)
+        val campo = vista.findViewById<TextInputLayout>(R.id.campoNombreModal)
+        val entrada = vista.findViewById<TextInputEditText>(R.id.etNombreModal)
+        campo.hint = "Enlace de Google Maps"
+        entrada.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        entrada.doAfterTextChanged { campo.error = null }
+        Dialogos.mostrarFormulario(this, "Adjuntar enlace de Google Maps", vista) {
+            val enlace = GoogleMapsTarea.extraerEnlace(entrada.text)
+            if (enlace == null) {
+                campo.error = "Pegá el enlace de un lugar compartido desde Google Maps."
+                false
+            } else {
+                adjuntarEnlaceMaps(enlace)
+                true
+            }
+        }
     }
 
     private fun inicializarVistas() {
         etNombre = findViewById(R.id.etNombre)
         etDescripcion = findViewById(R.id.etDescripcion)
         btnFecha = findViewById(R.id.btnFecha)
+        tvErrorFecha = findViewById(R.id.tvErrorFecha)
         spPrioridad = findViewById(R.id.spPrioridad)
         spCategoriaTarea = findViewById(R.id.spCategoriaTarea)
     }
@@ -131,43 +219,82 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun mostrarNuevaCategoria() {
-        val entrada = EditText(this)
-        entrada.hint = "Ej. Jardinería"
-        entrada.inputType = android.text.InputType.TYPE_CLASS_TEXT or
-                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        entrada.setSingleLine(true)
-        val dialogo = AlertDialog.Builder(this)
-            .setTitle("Agregar categoría")
-            .setView(entrada)
-            .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Guardar", null)
-            .create()
+    private fun mostrarResponsable() {
+        val responsable = responsableId?.let { id ->
+            try {
+                repositorio.obtenerFamiliares().find { it.id == id }?.etiqueta()
+            } catch (_: SQLiteException) {
+                "Responsable asignado"
+            }
+        }
+        findViewById<Button>(R.id.btnResponsable).text = responsable ?: "Sin asignar"
+    }
 
-        // Validamos antes de cerrar el diálogo para que pueda corregirse el nombre.
-        dialogo.setOnShowListener {
-            dialogo.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val nombre = entrada.text.toString().trim()
-                if (nombre.isEmpty()) {
-                    entrada.error = "Escriba el nombre de la categoría."
-                } else if (nombre.equals("Todas", ignoreCase = true)) {
-                    entrada.error = "Use otro nombre; Todas se utiliza en el filtro."
-                } else {
+    private fun elegirResponsable() {
+        val integrantes = try {
+            repositorio.obtenerFamiliares().filter { it.grupoId != null || it.id == responsableId }
+        } catch (_: SQLiteException) {
+            Toast.makeText(this, "No se pudieron cargar los integrantes.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (integrantes.isEmpty()) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Asignar responsable")
+                .setMessage("Añadí integrantes a un grupo desde Hogar para poder asignarles tareas.")
+                .setPositiveButton("Aceptar", null)
+                .show()
+            return
+        }
+        val opciones = listOf("Sin asignar") + integrantes.map(Familiar::etiqueta)
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Asignar responsable")
+            .setSingleChoiceItems(
+                opciones.toTypedArray(),
+                integrantes.indexOfFirst { it.id == responsableId } + 1
+            ) { dialogo, posicion ->
+                responsableId = integrantes.getOrNull(posicion - 1)?.id
+                mostrarResponsable()
+                dialogo.dismiss()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun mostrarNuevaCategoria() {
+        val vista = layoutInflater.inflate(R.layout.dialogo_campos, null)
+        val campo = vista.findViewById<TextInputLayout>(R.id.campoNombreModal)
+        val entrada = vista.findViewById<TextInputEditText>(R.id.etNombreModal)
+        campo.hint = "Ej. Jardinería"
+        entrada.doAfterTextChanged { campo.error = null }
+
+        Dialogos.mostrarFormulario(this, "Agregar categoría", vista) {
+            val nombre = entrada.text.toString().trim()
+            when {
+                nombre.isEmpty() -> {
+                    campo.error = "Escribí el nombre de la categoría."
+                    false
+                }
+                nombre.equals("Todas", ignoreCase = true) -> {
+                    campo.error = "«Todas» está reservado para el filtro."
+                    false
+                }
+                else -> {
                     try {
                         if (repositorio.agregarCategoria(nombre)) {
                             cargarCategorias(nombre)
                             Toast.makeText(this, "Categoría agregada.", Toast.LENGTH_SHORT).show()
-                            dialogo.dismiss()
+                            true
                         } else {
-                            entrada.error = "Esta categoría ya existe."
+                            campo.error = "Esta categoría ya existe."
+                            false
                         }
-                    } catch (error: SQLiteException) {
-                        entrada.error = "No se pudo guardar. Intente de nuevo."
+                    } catch (_: SQLiteException) {
+                        campo.error = "No se pudo guardar. Intentá de nuevo."
+                        false
                     }
                 }
             }
         }
-        dialogo.show()
     }
 
     private fun configurarSelector(selector: Spinner, opciones: List<String>) {
@@ -203,6 +330,35 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        findViewById<Button>(R.id.btnResponsable).setOnClickListener { elegirResponsable() }
+        findViewById<Button>(R.id.btnElegirUbicacion).setOnClickListener {
+            if (buscandoUbicacion) detenerCapturaUbicacion()
+            mostrarUbicacion("Marcá un punto en Google Maps y elegí Compartir → Adjuntar ubicación a tarea.")
+            if (!GoogleMapsTarea.abrir(this)) mostrarUbicacion("No se pudo abrir Google Maps.")
+        }
+        findViewById<Button>(R.id.btnPegarEnlaceMaps).setOnClickListener { pegarEnlaceMaps() }
+
+        findViewById<Button>(R.id.btnUsarUbicacion).setOnClickListener {
+            if (buscandoUbicacion) {
+                detenerCapturaUbicacion()
+            } else if (tienePermisoUbicacion(Manifest.permission.ACCESS_FINE_LOCATION) ||
+                tienePermisoUbicacion(Manifest.permission.ACCESS_COARSE_LOCATION)
+            ) {
+                capturarUbicacion()
+            } else {
+                solicitarPermisosUbicacion.launch(arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ))
+            }
+        }
+
+        findViewById<Button>(R.id.btnQuitarUbicacion).setOnClickListener {
+            ubicacion = null
+            enlaceMaps = null
+            mostrarUbicacion("Guardá la tarea para aplicar el cambio.")
+        }
+
         btnFecha.setOnClickListener {
             mostrarCalendario()
         }
@@ -217,25 +373,37 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun mostrarCalendario() {
-        val hoy = Calendar.getInstance()
+        if (supportFragmentManager.findFragmentByTag(TAG_CALENDARIO) != null) return
+        val hoy = FechaLimite.hoy()
+        val fecha = FechaLimite.leer(btnFecha.text.toString())?.takeIf { it >= hoy } ?: hoy
+        val limites = CalendarConstraints.Builder()
+            .setStart(hoy)
+            .setEnd(checkNotNull(FechaLimite.leer("31/12/9999")))
+            .setOpenAt(fecha)
+            .setValidator(DateValidatorPointForward.from(hoy))
+            .build()
+        val calendario = MaterialDatePicker.Builder.datePicker()
+            .setTitleText("Elegir fecha límite")
+            .setCalendarConstraints(limites)
+            .setSelection(fecha)
+            .setPositiveButtonText("Aceptar")
+            .setNegativeButtonText("Cancelar")
+            .build()
 
-        val calendario = DatePickerDialog(
-            this,
-            { _, anio, mes, dia ->
-                btnFecha.text = String.format(
-                    Locale.getDefault(),
-                    "%02d/%02d/%04d",
-                    dia,
-                    mes + 1,
-                    anio
-                )
-            },
-            hoy.get(Calendar.YEAR),
-            hoy.get(Calendar.MONTH),
-            hoy.get(Calendar.DAY_OF_MONTH)
-        )
+        escucharFecha(calendario)
+        calendario.showNow(supportFragmentManager, TAG_CALENDARIO)
+    }
 
-        calendario.show()
+    private fun escucharFecha(calendario: MaterialDatePicker<Long>) {
+        calendario.addOnPositiveButtonClickListener { fecha ->
+            btnFecha.text = FechaLimite.formatear(fecha)
+            mostrarErrorFecha(null)
+        }
+    }
+
+    private fun mostrarErrorFecha(mensaje: String?) {
+        tvErrorFecha.text = mensaje
+        tvErrorFecha.isVisible = mensaje != null
     }
 
     private fun guardarTarea() {
@@ -243,8 +411,17 @@ class MainActivity : AppCompatActivity() {
         val descripcion = etDescripcion.text.toString().trim()
         val fecha = btnFecha.text.toString()
 
-        if (nombre.isEmpty() || descripcion.isEmpty() || fecha.isEmpty()) {
-            Toast.makeText(this, "Complete el nombre, la descripción y la fecha.", Toast.LENGTH_LONG).show()
+        val errorFecha = FechaLimite.validar(fecha, fechaOriginal, FechaLimite.hoy())
+        mostrarErrorFecha(errorFecha)
+
+        if (nombre.isEmpty() || descripcion.isEmpty()) {
+            Toast.makeText(this, "Complete el nombre y la descripción.", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (errorFecha != null) {
+            btnFecha.requestFocus()
+            btnFecha.requestRectangleOnScreen(android.graphics.Rect(0, 0, btnFecha.width, btnFecha.height))
+            Toast.makeText(this, errorFecha, Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -260,7 +437,9 @@ class MainActivity : AppCompatActivity() {
 
         val prioridad = spPrioridad.selectedItem.toString()
         val categoria = spCategoriaTarea.selectedItem.toString()
-        val tarea = Tarea(nombre, descripcion, fecha, prioridad, categoria, idTarea, fotoRuta)
+        val tarea = Tarea(
+            nombre, descripcion, fecha, prioridad, categoria, idTarea, fotoRuta, ubicacion, responsableId, enlaceMaps
+        )
 
         try {
             if (idTarea == 0L) {
@@ -294,15 +473,95 @@ class MainActivity : AppCompatActivity() {
             etNombre.setText(tarea.nombre)
             etDescripcion.setText(tarea.descripcion)
             btnFecha.text = tarea.fecha
+            fechaOriginal = tarea.fecha
             val prioridades = listOf("Seleccione una prioridad", "Alta", "Media", "Baja")
             spPrioridad.setSelection(prioridades.indexOf(tarea.prioridad).coerceAtLeast(0))
             cargarCategorias(tarea.categoria)
             fotoRuta = tarea.fotoRuta
             fotoOriginal = tarea.fotoRuta
+            ubicacion = tarea.ubicacion
+            enlaceMaps = tarea.enlaceMaps
+            responsableId = tarea.responsableId
         } catch (error: SQLiteException) {
             Toast.makeText(this, "No se pudo cargar la tarea.", Toast.LENGTH_LONG).show()
             finish()
         }
+    }
+
+    private fun tienePermisoUbicacion(permiso: String): Boolean =
+        ContextCompat.checkSelfPermission(this, permiso) == PackageManager.PERMISSION_GRANTED
+
+    private fun capturarUbicacion() {
+        val precisa = tienePermisoUbicacion(Manifest.permission.ACCESS_FINE_LOCATION)
+        val aproximada = tienePermisoUbicacion(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (!precisa && !aproximada) {
+            mostrarUbicacion("La aplicación necesita permiso de ubicación.")
+            return
+        }
+        if (!capturaUbicacion.estaActivada()) {
+            mostrarUbicacion("La ubicación del dispositivo está desactivada.")
+            mostrarAjustesUbicacion(
+                "Activar ubicación",
+                "Activá la ubicación en Ajustes y luego volvé a intentar.",
+                Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+            )
+            return
+        }
+
+        buscandoUbicacion = true
+        mostrarUbicacion("Buscando la ubicación del dispositivo…")
+        try {
+            capturaUbicacion.obtener(precisa, ::recibirUbicacion)
+        } catch (_: SecurityException) {
+            capturaUbicacion.cancelar()
+            buscandoUbicacion = false
+            mostrarUbicacion("La aplicación necesita permiso de ubicación.")
+        }
+    }
+
+    private fun recibirUbicacion(resultado: UbicacionTarea?) {
+        buscandoUbicacion = false
+        if (resultado == null) {
+            mostrarUbicacion("No se pudo obtener la ubicación. Intentá de nuevo.")
+        } else {
+            ubicacion = resultado
+            enlaceMaps = null
+            mostrarUbicacion("Guardá la tarea para adjuntar esta ubicación.")
+        }
+    }
+
+    private fun detenerCapturaUbicacion() {
+        capturaUbicacion.cancelar()
+        buscandoUbicacion = false
+        mostrarUbicacion()
+    }
+
+    private fun mostrarUbicacion(aviso: String? = null) {
+        findViewById<TextView>(R.id.tvUbicacionTarea).text =
+            if (enlaceMaps != null) "Lugar de Google Maps adjunto." else ubicacion?.texto() ?: "Sin ubicación adjunta."
+        findViewById<TextView>(R.id.tvEstadoUbicacion).apply {
+            text = aviso
+            isVisible = aviso != null
+        }
+        findViewById<Button>(R.id.btnUsarUbicacion).text =
+            if (buscandoUbicacion) "Cancelar búsqueda" else "Usar mi ubicación actual"
+        findViewById<Button>(R.id.btnQuitarUbicacion).isVisible = (ubicacion != null || enlaceMaps != null) && !buscandoUbicacion
+        findViewById<Button>(R.id.btnGuardar).isEnabled = !buscandoUbicacion
+    }
+
+    private fun mostrarAjustesUbicacion(titulo: String, mensaje: String, ajustes: Intent) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(titulo)
+            .setMessage(mensaje)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Abrir ajustes") { _, _ ->
+                try {
+                    startActivity(ajustes)
+                } catch (_: ActivityNotFoundException) {
+                    mostrarUbicacion("Abrí Ajustes del dispositivo para revisar la ubicación.")
+                }
+            }
+            .show()
     }
 
     private fun abrirCamara() {
@@ -334,10 +593,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        ubicacion?.let {
+            outState.putDouble("latitud", it.latitud)
+            outState.putDouble("longitud", it.longitud)
+        }
+        outState.putString(GoogleMapsTarea.EXTRA_ENLACE, enlaceMaps)
+        responsableId?.let { outState.putLong("responsable_id", it) }
+        outState.putString("fecha_original", fechaOriginal)
         outState.putString("foto_ruta", fotoRuta)
         outState.putString("foto_original", fotoOriginal)
         outState.putString("foto_pendiente", fotoPendiente)
         super.onSaveInstanceState(outState)
+    }
+
+    override fun onStop() {
+        if (buscandoUbicacion) detenerCapturaUbicacion()
+        super.onStop()
     }
 
     override fun onDestroy() {
@@ -347,5 +618,9 @@ class MainActivity : AppCompatActivity() {
         }
         repositorio.close()
         super.onDestroy()
+    }
+
+    private companion object {
+        const val TAG_CALENDARIO = "calendario_fecha_limite"
     }
 }
