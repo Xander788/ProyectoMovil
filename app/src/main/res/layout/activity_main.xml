@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/app_background"
+    android:fillViewport="true"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            style="@style/App.Label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="TU ORGANIZADOR" />
+
+        <TextView
+            android:id="@+id/tvTituloFormulario"
+            style="@style/App.Title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Agregar tarea" />
+
+        <TextView
+            style="@style/App.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="12dp"
+            android:text="Un pequeño pendiente menos en tu cabeza." />
+
+        <TextView
+            style="@style/App.Label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:layout_marginBottom="8dp"
+            android:text="Nombre de la tarea" />
+
+        <EditText
+            android:id="@+id/etNombre"
+            style="@style/App.Field"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Ej. Lavar los platos"
+            android:inputType="textCapSentences"
+            android:maxLines="1" />
+
+        <TextView
+            style="@style/App.Label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:layout_marginBottom="8dp"
+            android:text="Descripción" />
+
+        <EditText
+            android:id="@+id/etDescripcion"
+            style="@style/App.Field"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="top|start"
+            android:hint="¿Qué necesitas hacer?"
+            android:inputType="textCapSentences|textMultiLine"
+            android:minHeight="112dp" />
+
+        <TextView
+            style="@style/App.Label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:layout_marginBottom="8dp"
+            android:text="Fecha límite" />
+
+        <Button
+            android:id="@+id/btnFecha"
+            style="@style/App.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:drawableStart="@android:drawable/ic_menu_my_calendar"
+            android:drawableTint="@color/app_green"
+            android:freezesText="true"
+            android:hint="Elegir fecha"
+            android:textColorHint="@color/app_ink" />
+
+        <TextView
+            style="@style/App.Label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:layout_marginBottom="8dp"
+            android:text="Prioridad" />
+
+        <Spinner
+            android:id="@+id/spPrioridad"
+            style="@style/App.Field"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            style="@style/App.Label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:layout_marginBottom="8dp"
+            android:text="Categoría" />
+
+        <Spinner
+            android:id="@+id/spCategoriaTarea"
+            style="@style/App.Field"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <Button
+            android:id="@+id/btnAgregarCategoria"
+            style="@style/App.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="＋  Agregar categoría" />
+
+        <TextView
+            style="@style/App.Label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="Fotografía de la tarea (opcional)" />
+
+        <TextView
+            android:id="@+id/tvEstadoFoto"
+            style="@style/App.Body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Todavía no has tomado una fotografía." />
+
+        <ImageView
+            android:id="@+id/imgFotoTarea"
+            android:layout_width="match_parent"
+            android:layout_height="220dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_card"
+            android:contentDescription="Fotografía de la tarea"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/btnTomarFoto"
+            style="@style/App.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Tomar fotografía" />
+
+        <Button
+            android:id="@+id/btnGuardar"
+            style="@style/App.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:text="Guardar tarea" />
+
+        <Button
+            android:id="@+id/btnVerTareas"
+            style="@style/App.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="16dp"
+            android:text="Cancelar y volver" />
+    </LinearLayout>
+</ScrollView>
