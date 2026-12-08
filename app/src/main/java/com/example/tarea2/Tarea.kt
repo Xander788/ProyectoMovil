@@ -7,5 +7,8 @@ data class Tarea(
     val prioridad: String,
     val categoria: String,
     val id: Long = 0,
-    val fotoRuta: String? = null
+    val fotoRuta: String? = null,
+    val ubicacion: UbicacionTarea? = null,
+    val responsableId: Long? = null,
+    val enlaceMaps: String? = null
 )
