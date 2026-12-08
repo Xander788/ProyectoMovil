@@ -90,6 +90,16 @@
             android:textColorHint="@color/app_ink" />
 
         <TextView
+            android:id="@+id/tvErrorFecha"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:accessibilityLiveRegion="polite"
+            android:textColor="@color/app_danger"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <TextView
             style="@style/App.Label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -129,6 +139,21 @@
             style="@style/App.Label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:layout_marginBottom="8dp"
+            android:text="Responsable (opcional)" />
+
+        <Button
+            android:id="@+id/btnResponsable"
+            style="@style/App.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Sin asignar" />
+
+        <TextView
+            style="@style/App.Label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             android:text="Fotografía de la tarea (opcional)" />
 
@@ -157,6 +182,74 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:text="Tomar fotografía" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:background="@drawable/bg_card"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/App.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Ubicación de la tarea (opcional)" />
+
+            <TextView
+                android:id="@+id/tvUbicacionTarea"
+                style="@style/App.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Sin ubicación adjunta." />
+
+            <TextView
+                android:id="@+id/tvEstadoUbicacion"
+                style="@style/App.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:accessibilityLiveRegion="polite"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnElegirUbicacion"
+                style="@style/App.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Abrir Google Maps" />
+
+            <Button
+                android:id="@+id/btnUsarUbicacion"
+                style="@style/App.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Usar mi ubicación actual"
+                app:icon="@drawable/ic_ubicacion"
+                app:iconGravity="textStart"
+                app:iconTint="@color/app_green" />
+
+            <Button
+                android:id="@+id/btnPegarEnlaceMaps"
+                style="@style/App.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Pegar enlace de Google Maps" />
+
+            <Button
+                android:id="@+id/btnQuitarUbicacion"
+                style="@style/App.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Quitar ubicación"
+                android:visibility="gone" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btnGuardar"
